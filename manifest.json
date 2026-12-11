@@ -1,0 +1,8 @@
+{
+  "name": "CorteFree — Laser CAD/CAM & GRBL",
+  "short_name": "CorteFree",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#181a1f",
+  "theme_color": "#21252b"
+}

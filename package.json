@@ -1,0 +1,11 @@
+{
+  "name": "corte-free",
+  "version": "1.0.0",
+  "description": "CorteFree - Software de desenho, preparacao CAM e controle a laser GRBL para gravacao e corte de MDF",
+  "main": "serve.cjs",
+  "scripts": {
+    "start": "node serve.cjs"
+  },
+  "keywords": ["laser", "grbl", "mdf", "gcode", "cnc", "cam"],
+  "license": "MIT"
+}

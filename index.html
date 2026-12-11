@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CorteFree — Laser CAD/CAM & GRBL Offline</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <!-- TOPBAR -->
+  <header class="topbar">
+    <span class="brand">⚡ CorteFree</span>
+    <button id="btnNew" title="Novo Projeto">Novo</button>
+    <button id="btnOpen" title="Abrir Projeto (.cfp)">Abrir</button>
+    <button id="btnSave" title="Salvar Projeto (.cfp)">Salvar</button>
+    <div class="sep"></div>
+    <button id="btnImport" class="primary" title="Importar SVG, DXF, PNG, JPG">Importar</button>
+    <button id="btnExportGcode" title="Exportar G-Code (.gcode)">G-Code</button>
+    <button id="btnExportSVG" title="Exportar Vetor SVG">SVG</button>
+    <button id="btnExportDXF" title="Exportar Vetor DXF">DXF</button>
+    <button id="btnPreview" title="Pré-visualizar Trabalho (Alt+P)">▶ Preview</button>
+    <button id="btnSim3D" title="Simulação 3D na Máquina">🧊 Sim 3D</button>
+    <div class="sep"></div>
+    <button id="btnUndo" title="Desfazer">↶</button>
+    <button id="btnRedo" title="Refazer">↷</button>
+    <button id="btnSelectAll" title="Selecionar Todos na Mesa (Ctrl+A)">Tudo</button>
+    <button id="btnToPath" title="Converter para Path (p/ Editar Nós)">Path</button>
+    <button id="btnUnion" title="Booleana: União / Soldar">∪</button>
+    <button id="btnSubtract" title="Booleana: Subtrair">⊖</button>
+    <button id="btnIntersect" title="Booleana: Interseção">∩</button>
+    <button id="btnOffset" title="Gerar Offset / Contorno">Offset</button>
+    <button id="btnFlipH" title="Espelhar Horizontal">⇄</button>
+    <button id="btnFlipV" title="Espelhar Vertical">⇅</button>
+    <button id="btnCenter" title="Centralizar Seleção na Mesa">Centro</button>
+    <div class="sep"></div>
+    <div class="prop-group">
+      <label>X:</label><input type="number" id="propX" step="0.5" />
+      <label>Y:</label><input type="number" id="propY" step="0.5" />
+      <label>L:</label><input type="number" id="propW" step="0.5" />
+      <label>A:</label><input type="number" id="propH" step="0.5" />
+      <label>°:</label><input type="number" id="propRot" step="1" />
+    </div>
+    <div class="sep"></div>
+    <button id="btnMatTest" title="Gerar Grade de Teste MDF">Teste MDF</button>
+    <button id="btnCamera" title="Câmera USB na Mesa">📷 Câmera</button>
+    <button id="btnRotary" title="Configurar Eixo Rotativo">🔄 Rotary</button>
+    <button id="btnDevice" title="Configurações da Máquina">⚙ Máquina</button>
+  </header>
+
+  <!-- WORKSPACE -->
+  <main class="workspace">
+    <!-- LEFT TOOLBAR (Estilo LightBurn Completo) -->
+    <aside class="left-toolbar">
+      <button class="tool-btn active" data-tool="select" title="Selecionar (V)">⌖</button>
+      <button class="tool-btn" data-tool="pen" title="Lápis / Desenhar Linhas (clique p/ vértices, 2x clique fecha)">✎</button>
+      <button class="tool-btn" data-tool="rect" title="Retângulo (R)">▭</button>
+      <button class="tool-btn" data-tool="ellipse" title="Elipse / Círculo (E)">◯</button>
+      <button class="tool-btn" data-tool="polygon" title="Polígono Regular (Hexágono)">⬡</button>
+      <button class="tool-btn" data-tool="nodes" title="Editar Nós (D=del, I=inserir, B=quebrar)">⏣</button>
+      <button class="tool-btn" data-tool="tabs" title="Adicionar/Remover Tabs (Pontes na borda)">⊔</button>
+      <button class="tool-btn" data-tool="text" title="Texto (A)">A</button>
+      <button class="tool-btn" data-tool="locate" title="Posicionar Laser no Ponto Clicado">📍</button>
+      <button class="tool-btn" data-tool="measure" title="Régua (Medir distância em mm)">📏</button>
+      <div style="height:1px;width:32px;background:var(--border);margin:3px 0;"></div>
+      <button class="tool-btn" id="btnSideOffset" title="Offset (Contorno interno/externo)">◎</button>
+      <button class="tool-btn" id="btnSideWeld" title="Weld (Soldar várias formas)">⊞</button>
+      <button class="tool-btn" id="btnSideUnion" title="Boolean Union (União)">∪</button>
+      <button class="tool-btn" id="btnSideSub" title="Boolean Subtract (Subtrair)">⊖</button>
+      <button class="tool-btn" id="btnSideInter" title="Boolean Intersection (Interseção)">∩</button>
+      <button class="tool-btn" id="btnGridArr" title="Grid Array (Grade)">▦</button>
+      <button class="tool-btn" id="btnCircArr" title="Circular Array (Círculo)">❂</button>
+      <button class="tool-btn" data-tool="startpoint" title="Definir Ponto Inicial de Corte">↱</button>
+      <button class="tool-btn" data-tool="fillet" title="Arredondar Cantos (Radius)">╭</button>
+      <div class="radius-box">
+        <label>Radius:</label>
+        <input type="number" id="filletRadius" value="10.0" min="0.5" step="0.5" />
+      </div>
+      <div style="height:1px;width:32px;background:var(--border);margin:3px 0;"></div>
+      <button class="tool-btn" id="btnQR" title="Gerar QR Code Offline">⌗</button>
+      <button class="tool-btn" id="btnTrace" title="Vetorizar Imagem (Trace Image)">🖼</button>
+      <button class="tool-btn" id="btnFit" title="Ajustar Mesa na Tela (F)">⛶</button>
+      <button class="tool-btn danger" id="btnDelete" title="Excluir Selecionado (Del)">🗑</button>
+    </aside>
+
+    <!-- CANVAS -->
+    <section class="canvas-wrap">
+      <canvas id="mainCanvas"></canvas>
+    </section>
+
+    <!-- RIGHT DOCK -->
+    <aside class="right-dock">
+      <!-- CUTS / LAYERS -->
+      <div class="panel">
+        <div class="panel-header">
+          <span>Camadas (Cuts / Layers)</span>
+          <div style="display:flex;gap:3px;">
+            <button id="btnLayerUp" title="Mover Camada p/ Cima" style="padding:1px 5px;font-size:10px;">▲</button>
+            <button id="btnLayerDown" title="Mover Camada p/ Baixo" style="padding:1px 5px;font-size:10px;">▼</button>
+            <button id="btnLayerCopy" title="Copiar Parâmetros (Cache)" style="padding:1px 5px;font-size:10px;">📋</button>
+            <button id="btnLayerPaste" title="Colar Parâmetros" style="padding:1px 5px;font-size:10px;">📥</button>
+          </div>
+        </div>
+        <div class="panel-body" style="padding:4px 6px;">
+          <table class="layers-table">
+            <thead>
+              <tr>
+                <th>Camada</th>
+                <th>Modo</th>
+                <th>Vel / Pot</th>
+                <th>Out</th>
+                <th>Ver</th>
+              </tr>
+            </thead>
+            <tbody id="layersBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- MATERIAL LIBRARY -->
+      <div class="panel">
+        <div class="panel-header">
+          <span>Biblioteca MDF</span>
+          <button id="btnSavePreset" style="padding:2px 6px;font-size:10px;">+ Salvar Camada</button>
+        </div>
+        <div class="panel-body">
+          <div style="display:flex;gap:6px;">
+            <select id="materialSelect" style="flex:1;"></select>
+            <button id="btnApplyMaterial" class="primary">Aplicar</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- LASER & MOVE -->
+      <div class="panel">
+        <div class="panel-header">
+          <span>Controle Laser (GRBL)</span>
+          <span id="grblBadge" style="color:var(--warning)">Desconectado</span>
+        </div>
+        <div class="panel-body">
+          <div style="display:flex;gap:6px;">
+            <button id="btnConnect" class="primary" style="flex:1;">🔌 Conectar USB</button>
+            <select id="startFromSelect" title="Modo de Origem">
+              <option value="absolute">Coordenadas Absolutas</option>
+              <option value="current">Posição Atual</option>
+              <option value="user">Origem do Usuário</option>
+            </select>
+          </div>
+          <div class="laser-actions">
+            <button id="btnStart" class="success">▶ Start</button>
+            <button id="btnPause" class="warning">⏸ Pause</button>
+            <button id="btnStop" class="danger">⏹ Stop</button>
+            <button id="btnFrame" title="Enquadrar peça com laser fraco">⛶ Frame</button>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <div class="jog-pad">
+              <div></div><button data-jog="0,1">▲</button><div></div>
+              <button data-jog="-1,0">◀</button><button id="btnHome" title="Home ($H)">⌂</button><button data-jog="1,0">▶</button>
+              <div></div><button data-jog="0,-1">▼</button><div></div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:5px;flex:1;">
+              <div class="prop-group">
+                <label>Passo (mm):</label>
+                <input type="number" id="jogStep" value="10" min="0.1" step="1" style="width:58px;" />
+              </div>
+              <button id="btnSetOrigin">📍 Zerar Origem (G92)</button>
+              <button id="btnLaserTest">🔦 Pulso 1%</button>
+            </div>
+          </div>
+          <div class="console-log" id="consoleLog"></div>
+          <div style="display:flex;gap:4px;">
+            <input type="text" id="cmdInput" placeholder="Enviar comando GRBL (ex: $$, $H, G0 X10)" style="flex:1;" />
+            <button id="btnSendCmd">Enviar</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- BOTTOM PALETTE & STATUS -->
+  <footer class="bottom-bar">
+    <div class="palette" id="colorPalette"></div>
+    <div class="status-info">
+      <span id="statusCoords">X: 0.0 mm  Y: 0.0 mm</span>
+      <span id="statusSel">Seleção: nenhuma</span>
+      <span id="statusGrbl">MPos: 0.00, 0.00</span>
+    </div>
+  </footer>
+
+  <!-- HIDDEN FILE INPUTS -->
+  <input type="file" id="fileImport" accept=".svg,.dxf,.png,.jpg,.jpeg,.bmp" style="display:none;" />
+  <input type="file" id="fileOpenProj" accept=".cfp,.json" style="display:none;" />
+  <video id="camVideo" autoplay playsinline style="display:none;"></video>
+
+  <!-- MODAL: CUT SETTINGS EDITOR -->
+  <div class="modal-backdrop" id="modalCut">
+    <div class="modal">
+      <div class="modal-header">
+        <span id="cutModalTitle">Configuração da Camada</span>
+        <button class="closeModal" data-modal="modalCut">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid">
+          <div class="field">
+            <label>Modo de Operação</label>
+            <select id="cutMode">
+              <option value="line">Line (Corte / Contorno)</option>
+              <option value="fill">Fill (Preenchimento Varredura)</option>
+              <option value="offset">Offset Fill (Contornos Concêntricos)</option>
+              <option value="image">Image (Foto / Raster)</option>
+            </select>
+          </div>
+          <div class="field"><label>Velocidade (mm/min)</label><input type="number" id="cutSpeed" min="10" step="10" /></div>
+          <div class="field"><label>Potência Máxima (%)</label><input type="number" id="cutMaxPwr" min="0" max="100" step="1" /></div>
+          <div class="field"><label>Potência Mínima (%)</label><input type="number" id="cutMinPwr" min="0" max="100" step="1" /></div>
+          <div class="field"><label>Passadas (Passes)</label><input type="number" id="cutPasses" min="1" max="20" /></div>
+          <div class="field"><label>Kerf Offset (mm)</label><input type="number" id="cutKerf" step="0.02" /></div>
+          <div class="field"><label>Intervalo de Linha (mm)</label><input type="number" id="cutInterval" min="0.05" step="0.02" /></div>
+          <div class="field"><label>Overscan (mm)</label><input type="number" id="cutOverscan" min="0" step="0.5" /></div>
+          <div class="field"><label>Tabs / Pontes (Qtd p/ contorno)</label><input type="number" id="cutTabCount" min="0" max="20" /></div>
+          <div class="field"><label>Largura do Tab (mm)</label><input type="number" id="cutTabSize" min="0.5" step="0.5" /></div>
+          <div class="field">
+            <label>Algoritmo Dithering [Image]</label>
+            <select id="cutDither">
+              <option value="jarvis">Jarvis (Recomendado MDF)</option>
+              <option value="stucki">Stucki</option>
+              <option value="newsprint">Newsprint (Meio-tom)</option>
+              <option value="threshold">Threshold (Preto/Branco)</option>
+              <option value="grayscale">Grayscale (Tons de Cinza)</option>
+              <option value="passthrough">Pass-Through</option>
+            </select>
+          </div>
+          <div class="field" style="justify-content:center;">
+            <label><input type="checkbox" id="cutCrossHatch" /> Cross-Hatch (90° no Fill)</label>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="closeModal" data-modal="modalCut">Cancelar</button>
+        <button id="btnSaveCut" class="primary">Salvar Camada</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: PREVIEW 2D -->
+  <div class="modal-backdrop" id="modalPreview">
+    <div class="modal wide">
+      <div class="modal-header">
+        <span>Pré-visualização do Trabalho (Simulador 2D)</span>
+        <button class="closeModal" data-modal="modalPreview">✕</button>
+      </div>
+      <div class="modal-body">
+        <canvas id="previewCanvas" width="780" height="400"></canvas>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <button id="btnPrevPlay" class="primary">▶ Play</button>
+          <input type="range" id="prevSlider" min="0" max="100" value="100" style="flex:1;" />
+          <span id="prevStats" style="font-family:var(--font-mono);font-size:11px;"></span>
+        </div>
+      </div>
+      <div class="modal-footer"><button class="closeModal" data-modal="modalPreview">Fechar</button></div>
+    </div>
+  </div>
+
+  <!-- MODAL: SIMULAÇÃO 3D -->
+  <div class="modal-backdrop" id="modalSim3D">
+    <div class="modal wide sim3d-modal">
+      <div class="modal-header">
+        <span>Simulação 3D — Máquina Laser &amp; MDF</span>
+        <button class="closeModal" data-modal="modalSim3D">✕</button>
+      </div>
+      <div class="modal-body">
+        <canvas id="sim3dCanvas" width="880" height="460"></canvas>
+        <div class="sim3d-controls">
+          <button id="btnSim3dPlay" class="primary">▶ Play</button>
+          <label class="sim3d-speed-label">Vel:
+            <select id="sim3dSpeed" title="Velocidade da Simulação">
+              <option value="1" selected>1x</option>
+              <option value="2">2x</option>
+              <option value="5">5x</option>
+              <option value="10">10x</option>
+            </select>
+          </label>
+          <input type="range" id="sim3dSlider" min="0" max="100" value="0" style="flex:1;" />
+          <button id="btnSim3dReset" title="Resetar Câmera 3D">Reset Câmera 3D</button>
+        </div>
+        <div class="sim3d-footer-bar">
+          <span id="sim3dHint" class="sim3d-hint">Arraste para orbitar • Scroll para zoom</span>
+          <span id="sim3dStats" class="sim3d-stats"></span>
+        </div>
+      </div>
+      <div class="modal-footer"><button class="closeModal" data-modal="modalSim3D">Fechar</button></div>
+    </div>
+  </div>
+
+  <!-- MODAL: TRACE IMAGE -->
+  <div class="modal-backdrop" id="modalTrace">
+    <div class="modal">
+      <div class="modal-header"><span>Vetorizar Imagem (Trace Image)</span><button class="closeModal" data-modal="modalTrace">✕</button></div>
+      <div class="modal-body">
+        <div class="form-grid">
+          <div class="field"><label>Limiar / Threshold (0–255)</label><input type="number" id="trThresh" value="128" min="10" max="245" /></div>
+          <div class="field"><label>Suavização / Simplificação (mm)</label><input type="number" id="trSimp" value="0.25" min="0.05" step="0.05" /></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="closeModal" data-modal="modalTrace">Cancelar</button>
+        <button id="btnRunTrace" class="primary">Vetorizar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ARRAYS -->
+  <div class="modal-backdrop" id="modalArray">
+    <div class="modal">
+      <div class="modal-header"><span>Multiplicar Peça (Array)</span><button class="closeModal" data-modal="modalArray">✕</button></div>
+      <div class="modal-body">
+        <div class="form-grid">
+          <div class="field"><label>Tipo</label><select id="arrType"><option value="grid">Grade (Grid Array)</option><option value="circular">Circular Array</option></select></div>
+          <div class="field"><label>Colunas / Cópias</label><input type="number" id="arrCols" value="3" min="1" max="30" /></div>
+          <div class="field"><label>Linhas [Grade]</label><input type="number" id="arrRows" value="2" min="1" max="30" /></div>
+          <div class="field"><label>Espaçamento / Raio (mm)</label><input type="number" id="arrGap" value="5" step="1" /></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="closeModal" data-modal="modalArray">Cancelar</button>
+        <button id="btnRunArray" class="primary">Gerar Array</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CAMERA & ROTARY & DEVICE & MAT TEST -->
+  <div class="modal-backdrop" id="modalCamera">
+    <div class="modal">
+      <div class="modal-header"><span>Câmera USB na Mesa</span><button class="closeModal" data-modal="modalCamera">✕</button></div>
+      <div class="modal-body">
+        <div class="form-grid">
+          <div class="field"><label>Opacidade (0–1)</label><input type="number" id="camOpacity" value="0.45" min="0.1" max="1" step="0.05" /></div>
+          <div class="field"><label>Escala</label><input type="number" id="camScale" value="1" min="0.2" max="3" step="0.05" /></div>
+          <div class="field"><label>Offset X (mm)</label><input type="number" id="camOffX" value="0" step="1" /></div>
+          <div class="field"><label>Offset Y (mm)</label><input type="number" id="camOffY" value="0" step="1" /></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btnCamToggle" class="primary">Ativar / Desativar Câmera</button>
+        <button class="closeModal" data-modal="modalCamera">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="modalRotary">
+    <div class="modal">
+      <div class="modal-header"><span>Eixo Rotativo (Rotary Setup)</span><button class="closeModal" data-modal="modalRotary">✕</button></div>
+      <div class="modal-body">
+        <div class="form-grid">
+          <div class="field"><label><input type="checkbox" id="rotEnabled" /> Ativar Modo Rotativo</label></div>
+          <div class="field"><label>Diâmetro do Objeto (mm)</label><input type="number" id="rotDiam" value="75" min="10" step="1" /></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="closeModal" data-modal="modalRotary">Cancelar</button>
+        <button id="btnSaveRotary" class="primary">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="modalDevice">
+    <div class="modal">
+      <div class="modal-header"><span>Configurações da Máquina (GRBL)</span><button class="closeModal" data-modal="modalDevice">✕</button></div>
+      <div class="modal-body">
+        <div class="form-grid">
+          <div class="field"><label>Largura da Mesa X (mm)</label><input type="number" id="devWidth" min="50" step="10" /></div>
+          <div class="field"><label>Altura da Mesa Y (mm)</label><input type="number" id="devHeight" min="50" step="10" /></div>
+          <div class="field"><label>S-Value Max ($30 do GRBL)</label><input type="number" id="devSMax" min="100" step="100" /></div>
+          <div class="field"><label>Potência do Frame (%)</label><input type="number" id="devFramePwr" min="0" max="10" step="0.5" /></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="closeModal" data-modal="modalDevice">Cancelar</button>
+        <button id="btnSaveDevice" class="primary">Aplicar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="modalMatTest">
+    <div class="modal">
+      <div class="modal-header"><span>Gerador de Teste de Material (MDF)</span><button class="closeModal" data-modal="modalMatTest">✕</button></div>
+      <div class="modal-body">
+        <div class="form-grid">
+          <div class="field"><label>Colunas (Potência)</label><input type="number" id="mtCols" value="4" min="2" max="8" /></div>
+          <div class="field"><label>Linhas (Velocidade)</label><input type="number" id="mtRows" value="4" min="2" max="8" /></div>
+          <div class="field"><label>Potência Min → Max (%)</label><div style="display:flex;gap:4px;"><input type="number" id="mtPMin" value="30" /><input type="number" id="mtPMax" value="90" /></div></div>
+          <div class="field"><label>Velocidade Min → Max (mm/min)</label><div style="display:flex;gap:4px;"><input type="number" id="mtSMin" value="150" /><input type="number" id="mtSMax" value="600" /></div></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="closeModal" data-modal="modalMatTest">Cancelar</button>
+        <button id="btnGenMatTest" class="primary">Gerar Grade na Mesa</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/app.js?v=3"></script>
+</body>
+</html>

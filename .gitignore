@@ -1,0 +1,6 @@
+node_modules/
+.env
+*.log
+*.exe
+*.zip
+*.7z
