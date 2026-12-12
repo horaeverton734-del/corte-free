@@ -881,7 +881,7 @@ document.getElementById('btnCloseAI').onclick = () => toggleAIPanel(false);
 document.getElementById('btnAIConfig').onclick = () => {
   document.getElementById('aiProvider').value = aiConfig.provider || 'offline';
   document.getElementById('aiApiKey').value = aiConfig.apiKey || '';
-  document.getElementById('aiModel').value = aiConfig.model || 'gemini-2.5-flash';
+  document.getElementById('aiModel').value = (!aiConfig.model || aiConfig.model === 'gemini-2.5-flash') ? 'gemini-3.5-flash-lite' : aiConfig.model;
   aiConfigBox.classList.toggle('open');
 };
 document.getElementById('btnSaveAICfg').onclick = () => {

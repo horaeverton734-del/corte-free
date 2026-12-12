@@ -53,7 +53,8 @@ async function handleAIProxy(req, res) {
 
     if (provider === 'gemini') {
       const key = (body.apiKey || process.env.GEMINI_API_KEY || '').trim();
-      const model = body.model || 'gemini-2.5-flash';
+      const rawModel = (body.model || '').trim();
+      const model = (!rawModel || rawModel === 'gemini-2.5-flash') ? 'gemini-3.5-flash-lite' : rawModel;
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
       const headers = { 'Content-Type': 'application/json', 'x-goog-api-key': key };
 

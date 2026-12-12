@@ -118,7 +118,8 @@ async function generateDirectClient(promptText, chatHistory, config) {
 
   if (config.provider === 'gemini') {
     const key = (config.apiKey || '').trim();
-    const model = config.model || 'gemini-2.5-flash';
+    const rawModel = (config.model || '').trim();
+    const model = (!rawModel || rawModel === 'gemini-2.5-flash') ? 'gemini-3.5-flash-lite' : rawModel;
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
     const headers = { 'Content-Type': 'application/json', 'x-goog-api-key': key };
 
