@@ -120,7 +120,10 @@
       </div>
       <div class="ai-input-bar">
         <textarea id="aiPromptInput" placeholder="Descreva a peça em MDF... (Enter envia)"></textarea>
-        <button id="btnAISend" class="primary">Enviar</button>
+        <div style="display:flex;flex-direction:column;gap:4px;">
+          <button id="btnAISend" class="primary" style="flex:1;">Enviar</button>
+          <button id="btnAIImage" class="success" title="Gerar Arte/Imagem P&B de Alta Qualidade para Gravar ou Vetorizar">🎨 Arte</button>
+        </div>
       </div>
     </aside>
 
@@ -456,6 +459,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=7"></script>
+  <script type="module" src="js/app.js?v=8"></script>
 </body>
 </html>

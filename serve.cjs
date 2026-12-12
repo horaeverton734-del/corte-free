@@ -104,6 +104,60 @@ async function handleAIProxy(req, res) {
   }
 }
 
+async function handleAIImage(req, res) {
+  try {
+    const body = await readJsonBody(req);
+    const prompt = (body.prompt || '').trim();
+    if (!prompt) {
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'Prompt vazio.' }));
+      return;
+    }
+
+    const laserPrompt = `${prompt}, clean black and white vector line art silhouette on pure white background, high contrast, laser cutting and engraving ready, centered, crisp sharp edges, no gray shading`;
+    const key = (body.apiKey || process.env.GEMINI_API_KEY || '').trim();
+    let dataUrl = null;
+
+    if (key) {
+      try {
+        const gUrl = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp-image-generation:generateContent';
+        const gr = await fetch(gUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts: [{ text: `Generate an image: ${laserPrompt}` }] }],
+            generationConfig: { responseModalities: ['TEXT', 'IMAGE'] }
+          })
+        });
+        if (gr.ok) {
+          const gData = await gr.json();
+          const parts = gData.candidates?.[0]?.content?.parts || [];
+          const imgPart = parts.find(p => p.inlineData && p.inlineData.data);
+          if (imgPart) {
+            dataUrl = `data:${imgPart.inlineData.mimeType || 'image/png'};base64,${imgPart.inlineData.data}`;
+          }
+        }
+      } catch {}
+    }
+
+    if (!dataUrl) {
+      const seed = Math.floor(Math.random() * 999999);
+      const pUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(laserPrompt)}?width=768&height=768&nologo=true&seed=${seed}`;
+      const pr = await fetch(pUrl);
+      if (!pr.ok) throw new Error(`Falha ao gerar imagem (${pr.status})`);
+      const arr = await pr.arrayBuffer();
+      const b64 = Buffer.from(arr).toString('base64');
+      dataUrl = `data:image/png;base64,${b64}`;
+    }
+
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ imageUrl: dataUrl }));
+  } catch (err) {
+    res.writeHead(500, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ error: err.message }));
+  }
+}
+
 const server = http.createServer((req, res) => {
   const urlPath = (req.url || '/').split('?')[0];
 
@@ -116,6 +170,11 @@ const server = http.createServer((req, res) => {
 
   if (urlPath === '/api/ai' && req.method === 'POST') {
     handleAIProxy(req, res);
+    return;
+  }
+
+  if (urlPath === '/api/ai/image' && req.method === 'POST') {
+    handleAIImage(req, res);
     return;
   }
 

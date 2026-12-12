@@ -26,6 +26,17 @@ export async function checkServerAIStatus() {
   }
 }
 
+export async function generateAIImage(promptText, config) {
+  const res = await fetch('/api/ai/image', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ prompt: promptText, apiKey: config?.apiKey || '' })
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `Erro HTTP ${res.status}`);
+  return data.imageUrl;
+}
+
 export async function askAIDesigner(promptText, config, chatHistory = []) {
   const cfg = config || loadAIConfig();
   let provider = cfg.provider || 'auto';

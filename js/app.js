@@ -6,7 +6,7 @@ import { LaserSim3D } from './sim3d.js';
 import { grbl } from './grbl.js';
 import { getSelectionBounds, rotatePoint, offsetPolyline, isClosedPoly } from './geometry.js';
 import { convertShapeToPath, booleanShapes, traceImageShape, exportToSVG, exportToDXF, generateQRShape } from './vector_ops.js';
-import { askAIDesigner, loadAIConfig, saveAIConfig } from './ai_designer.js';
+import { askAIDesigner, generateAIImage, loadAIConfig, saveAIConfig } from './ai_designer.js';
 
 if ('serviceWorker' in navigator) {
   if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
@@ -1037,6 +1037,86 @@ async function handleAISend() {
 }
 
 document.getElementById('btnAISend').onclick = handleAISend;
+
+async function handleAIImage() {
+  const inp = document.getElementById('aiPromptInput');
+  const promptText = inp.value.trim();
+  if (!promptText) return alert('Escreva o desenho/arte que você quer gerar (ex: "leao tribal", "brasao churrasco").');
+  inp.value = '';
+
+  const userDiv = document.createElement('div');
+  userDiv.className = 'ai-msg user';
+  userDiv.textContent = `🎨 Arte: ${promptText}`;
+  aiChatList.appendChild(userDiv);
+
+  const botDiv = document.createElement('div');
+  botDiv.className = 'ai-msg bot';
+  botDiv.textContent = '🎨 Gerando arte em alta definição P&B para laser...';
+  aiChatList.appendChild(botDiv);
+  aiChatList.scrollTop = aiChatList.scrollHeight;
+
+  try {
+    const imageUrl = await generateAIImage(promptText, aiConfig);
+    botDiv.textContent = `Arte gerada para "${promptText}"! Escolha como jogar na mesa:`;
+
+    const box = document.createElement('div');
+    box.className = 'ai-preview-box';
+    const imgPreview = document.createElement('img');
+    imgPreview.src = imageUrl;
+    imgPreview.style.cssText = 'width:100%;max-height:200px;object-fit:contain;background:#fff;border-radius:4px;';
+    box.appendChild(imgPreview);
+
+    const btnEngrave = document.createElement('button');
+    btnEngrave.className = 'primary';
+    btnEngrave.textContent = '🖼 Jogar p/ Gravar (Foto Jarvis MDF)';
+    btnEngrave.onclick = () => {
+      const img = new Image();
+      img.onload = () => {
+        pushHistory();
+        const w = 120;
+        const h = w / (img.width / img.height);
+        Object.assign(state.layers[0], { mode: 'image', speed: 2200, maxPower: 55, dither: 'jarvis', interval: 0.1, output: true });
+        const shp = { id: genId(), type: 'image', layer: 0, x: 40, y: 40, w, h, rotation: 0, imgEl: img };
+        state.shapes.push(shp);
+        state.selectedIds = new Set([shp.id]);
+        onCanvasUpdate();
+        ws.fitToBed();
+        btnEngrave.textContent = '✅ Imagem jogada na mesa (C00 Jarvis)!';
+      };
+      img.src = imageUrl;
+    };
+
+    const btnVectorize = document.createElement('button');
+    btnVectorize.className = 'success';
+    btnVectorize.textContent = '⚡ Vetorizar e Jogar p/ Corte (MDF 3mm)';
+    btnVectorize.onclick = () => {
+      const img = new Image();
+      img.onload = () => {
+        pushHistory();
+        const w = 120;
+        const h = w / (img.width / img.height);
+        const tempImgShape = { x: 40, y: 40, w, h, layer: 1, imgEl: img };
+        const traced = traceImageShape(tempImgShape, 140, 0.25);
+        Object.assign(state.layers[1], { mode: 'line', speed: 240, maxPower: 90, passes: 2, kerf: 0.1, output: true });
+        state.shapes.push(traced);
+        state.selectedIds = new Set([traced.id]);
+        onCanvasUpdate();
+        ws.fitToBed();
+        btnVectorize.textContent = '✅ Vetorizado e jogado na mesa (C01 Corte)!';
+      };
+      img.src = imageUrl;
+    };
+
+    box.appendChild(btnEngrave);
+    box.appendChild(btnVectorize);
+    botDiv.appendChild(box);
+  } catch (err) {
+    botDiv.textContent = `❌ Erro ao gerar arte: ${err.message}`;
+  }
+  aiChatList.scrollTop = aiChatList.scrollHeight;
+}
+
+document.getElementById('btnAIImage').onclick = handleAIImage;
 document.getElementById('aiPromptInput').addEventListener('keydown', e => {
   if (e.key === 'Enter' && !e.shiftKey) {
     e.preventDefault();
