@@ -117,15 +117,22 @@ async function generateDirectClient(promptText, chatHistory, config) {
   let rawText = '';
 
   if (config.provider === 'gemini') {
+    const key = (config.apiKey || '').trim();
     const model = config.model || 'gemini-2.5-flash';
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(config.apiKey)}`;
+    const isVertexExpress = key.startsWith('AQ.');
+    const url = isVertexExpress
+      ? `https://aiplatform.googleapis.com/v1/publishers/google/models/${model}:generateContent`
+      : `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`;
+    const headers = { 'Content-Type': 'application/json' };
+    if (isVertexExpress) headers['x-goog-api-key'] = key;
+
     const contents = messages.map(m => ({
       role: m.role === 'assistant' ? 'model' : 'user',
       parts: [{ text: m.content }]
     }));
     const res = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
         contents,
