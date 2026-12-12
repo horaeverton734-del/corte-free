@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cortefree-v2';
+const CACHE_NAME = 'cortefree-v3';
 const ASSETS = [
   './',
   './index.html',
