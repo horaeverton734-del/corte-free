@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cortefree-v3';
+const CACHE_NAME = 'cortefree-v4';
 const ASSETS = [
   './',
   './index.html',
@@ -12,7 +12,8 @@ const ASSETS = [
   './js/cam.js',
   './js/grbl.js',
   './js/canvas.js',
-  './js/sim3d.js'
+  './js/sim3d.js',
+  './js/ai_designer.js'
 ];
 
 self.addEventListener('install', e => {

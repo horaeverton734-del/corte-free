@@ -21,6 +21,7 @@
     <button id="btnExportDXF" title="Exportar Vetor DXF">DXF</button>
     <button id="btnPreview" title="Pré-visualizar Trabalho (Alt+P)">▶ Preview</button>
     <button id="btnSim3D" title="Simulação 3D na Máquina">🧊 Sim 3D</button>
+    <button id="btnToggleAI" class="primary" title="Assistente IA Designer">🤖 IA</button>
     <div class="sep"></div>
     <button id="btnUndo" title="Desfazer">↶</button>
     <button id="btnRedo" title="Refazer">↷</button>
@@ -81,6 +82,45 @@
       <button class="tool-btn" id="btnTrace" title="Vetorizar Imagem (Trace Image)">🖼</button>
       <button class="tool-btn" id="btnFit" title="Ajustar Mesa na Tela (F)">⛶</button>
       <button class="tool-btn danger" id="btnDelete" title="Excluir Selecionado (Del)">🗑</button>
+    </aside>
+
+    <!-- AI DESIGNER CHAT PANEL -->
+    <aside class="ai-panel" id="aiPanel">
+      <div class="panel-header">
+        <span>🤖 IA Designer (MDF)</span>
+        <div style="display:flex;gap:4px;">
+          <button id="btnAIConfig" title="Configurar IA (Offline / API)" style="padding:1px 6px;font-size:10px;">⚙ Config</button>
+          <button id="btnCloseAI" title="Fechar Chat IA" style="padding:1px 6px;font-size:10px;">✕</button>
+        </div>
+      </div>
+      <div class="ai-config" id="aiConfigBox">
+        <div class="field">
+          <label>Motor da IA</label>
+          <select id="aiProvider">
+            <option value="offline">Offline (Paramétrico Local — Sem Internet)</option>
+            <option value="gemini">Google Gemini API</option>
+            <option value="openai">OpenAI API</option>
+            <option value="groq">Groq API</option>
+            <option value="ollama">Ollama Local (http://localhost:11434)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>API Key (salva só no seu navegador)</label>
+          <input type="text" id="aiApiKey" placeholder="Opcional no modo Offline" />
+        </div>
+        <div class="field">
+          <label>Modelo</label>
+          <input type="text" id="aiModel" placeholder="gemini-2.5-flash" />
+        </div>
+        <button id="btnSaveAICfg" class="primary">Salvar Config IA</button>
+      </div>
+      <div class="ai-chat-list" id="aiChatList">
+        <div class="ai-msg bot">Fala! Me diz o que você quer cortar ou gravar no MDF (ex: <b>"Faz uma petisqueira formato controle de videogame 260x170mm em MDF 3mm"</b> ou <b>"Chaveiro com nome Lucas"</b>) que eu desenho e jogo na mesa já configurado!</div>
+      </div>
+      <div class="ai-input-bar">
+        <textarea id="aiPromptInput" placeholder="Descreva a peça em MDF... (Enter envia)"></textarea>
+        <button id="btnAISend" class="primary">Enviar</button>
+      </div>
     </aside>
 
     <!-- CANVAS -->
@@ -399,6 +439,22 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=4"></script>
+  <div class="modal-backdrop" id="modalAIWelcome">
+    <div class="modal">
+      <div class="modal-header"><span>🤖 Assistente IA — CorteFree</span><button class="closeModal" data-modal="modalAIWelcome">✕</button></div>
+      <div class="modal-body">
+        <p>Deseja abrir o <b>Chat de IA Designer</b> para criar peças em MDF conversando (ex: petisqueira, placa, chaveiro, porta-copos) e jogar direto na mesa já configurado?</p>
+        <label style="color:var(--text-muted);font-size:11px;display:flex;align-items:center;gap:6px;">
+          <input type="checkbox" id="aiWelcomeSkip" /> Não perguntar ao abrir (você pode abrir depois pelo botão 🤖 IA)
+        </label>
+      </div>
+      <div class="modal-footer">
+        <button id="btnWelcomeManual">Só Modo Manual</button>
+        <button id="btnWelcomeUseAI" class="primary">🤖 Usar IA Designer</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/app.js?v=5"></script>
 </body>
 </html>

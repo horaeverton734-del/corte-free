@@ -6,6 +6,7 @@ import { LaserSim3D } from './sim3d.js';
 import { grbl } from './grbl.js';
 import { getSelectionBounds, rotatePoint, offsetPolyline, isClosedPoly } from './geometry.js';
 import { convertShapeToPath, booleanShapes, traceImageShape, exportToSVG, exportToDXF, generateQRShape } from './vector_ops.js';
+import { askAIDesigner, loadAIConfig, saveAIConfig } from './ai_designer.js';
 
 if ('serviceWorker' in navigator) {
   if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
@@ -862,3 +863,177 @@ window.addEventListener('keydown', e => {
 renderPalette();
 renderLayers();
 renderMaterials();
+
+// --- AI DESIGNER CHAT ---
+let aiConfig = loadAIConfig();
+const aiPanel = document.getElementById('aiPanel');
+const aiChatList = document.getElementById('aiChatList');
+const aiConfigBox = document.getElementById('aiConfigBox');
+
+function toggleAIPanel(forceOpen) {
+  const open = typeof forceOpen === 'boolean' ? forceOpen : !aiPanel.classList.contains('open');
+  aiPanel.classList.toggle('open', open);
+  setTimeout(() => ws.resize(), 20);
+}
+
+document.getElementById('btnToggleAI').onclick = () => toggleAIPanel();
+document.getElementById('btnCloseAI').onclick = () => toggleAIPanel(false);
+document.getElementById('btnAIConfig').onclick = () => {
+  document.getElementById('aiProvider').value = aiConfig.provider || 'offline';
+  document.getElementById('aiApiKey').value = aiConfig.apiKey || '';
+  document.getElementById('aiModel').value = aiConfig.model || 'gemini-2.5-flash';
+  aiConfigBox.classList.toggle('open');
+};
+document.getElementById('btnSaveAICfg').onclick = () => {
+  aiConfig.provider = document.getElementById('aiProvider').value;
+  aiConfig.apiKey = document.getElementById('aiApiKey').value.trim();
+  aiConfig.model = document.getElementById('aiModel').value.trim();
+  saveAIConfig(aiConfig);
+  aiConfigBox.classList.remove('open');
+};
+
+if (aiConfig.askOnStart !== false) {
+  document.getElementById('modalAIWelcome').classList.add('open');
+}
+document.getElementById('btnWelcomeManual').onclick = () => {
+  if (document.getElementById('aiWelcomeSkip').checked) {
+    aiConfig.askOnStart = false;
+    saveAIConfig(aiConfig);
+  }
+  document.getElementById('modalAIWelcome').classList.remove('open');
+};
+document.getElementById('btnWelcomeUseAI').onclick = () => {
+  if (document.getElementById('aiWelcomeSkip').checked) {
+    aiConfig.askOnStart = false;
+    saveAIConfig(aiConfig);
+  }
+  document.getElementById('modalAIWelcome').classList.remove('open');
+  toggleAIPanel(true);
+};
+
+function buildCombinedPreviewSVG(items) {
+  let maxW = 260, maxH = 180;
+  const parts = [];
+  items.forEach(it => {
+    const color = it.role === 'cut' ? '#ef4444' : it.role === 'engrave_line' ? '#3b82f6' : '#e5e7eb';
+    if (it.svg) {
+      const inner = it.svg.replace(/<\/?svg[^>]*>/gi, '');
+      const vbMatch = it.svg.match(/viewBox="([^"]+)"/i);
+      const vb = vbMatch ? vbMatch[1].split(/\s+/).map(Number) : [0, 0, it.w, it.h];
+      const sx = (it.w || 100) / (vb[2] || 100);
+      const sy = (it.h || 100) / (vb[3] || 100);
+      parts.push(`<g transform="translate(${it.x || 0},${it.y || 0}) scale(${sx.toFixed(3)},${sy.toFixed(3)})" fill="none" stroke="${color}" stroke-width="${(1.4 / Math.min(sx, sy)).toFixed(2)}">${inner}</g>`);
+    } else if (it.text) {
+      parts.push(`<text x="${(it.x || 0) + (it.w || 40) / 2}" y="${(it.y || 0) + (it.h || 20) / 2}" fill="${color}" font-size="${(it.h || 18) * 0.8}" font-weight="bold" text-anchor="middle" dominant-baseline="middle">${it.text}</text>`);
+    }
+    maxW = Math.max(maxW, (it.x || 0) + (it.w || 50) + 20);
+    maxH = Math.max(maxH, (it.y || 0) + (it.h || 50) + 20);
+  });
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${maxW} ${maxH}">${parts.join('')}</svg>`;
+}
+
+function applyAIDesignToWorkspace(design) {
+  pushHistory();
+  // Aplica presets automáticos nas camadas: C01 = Corte (Line), C00 = Fill, C02 = Linha
+  if (design.cutPreset) {
+    Object.assign(state.layers[1], { mode: 'line', output: true, ...design.cutPreset });
+  }
+  if (design.engraveFillPreset) {
+    Object.assign(state.layers[0], { mode: 'fill', output: true, ...design.engraveFillPreset });
+  }
+  if (design.engraveLinePreset) {
+    Object.assign(state.layers[2], { mode: 'line', output: true, ...design.engraveLinePreset });
+  }
+
+  const newIds = [];
+  for (const it of design.items) {
+    const layerId = it.role === 'cut' ? 1 : it.role === 'engrave_line' ? 2 : 0;
+    if (it.svg) {
+      try {
+        const shp = parseSVG(it.svg, layerId);
+        shp.x = it.x ?? 30;
+        shp.y = it.y ?? 30;
+        if (it.w) shp.w = it.w;
+        if (it.h) shp.h = it.h;
+        state.shapes.push(shp);
+        newIds.push(shp.id);
+      } catch (err) {
+        console.warn('Item SVG ignorado:', err);
+      }
+    } else if (it.text) {
+      const shp = {
+        id: genId(),
+        type: 'text',
+        layer: layerId,
+        x: it.x ?? 40,
+        y: it.y ?? 40,
+        w: it.w ?? Math.max(20, it.text.length * 10),
+        h: it.h ?? 18,
+        rotation: 0,
+        text: it.text,
+        font: 'Arial'
+      };
+      state.shapes.push(shp);
+      newIds.push(shp.id);
+    }
+  }
+
+  state.selectedIds = new Set(newIds);
+  const job = generateJob();
+  const mins = Math.floor(job.estSeconds / 60);
+  const secs = Math.round(job.estSeconds % 60);
+  onCanvasUpdate();
+  ws.fitToBed();
+  return `✅ Jogado na mesa! Tempo estimado: ${mins}m ${secs}s | Corte: ${job.cutDist.toFixed(0)} mm.`;
+}
+
+async function handleAISend() {
+  const inp = document.getElementById('aiPromptInput');
+  const promptText = inp.value.trim();
+  if (!promptText) return;
+  inp.value = '';
+
+  const userDiv = document.createElement('div');
+  userDiv.className = 'ai-msg user';
+  userDiv.textContent = promptText;
+  aiChatList.appendChild(userDiv);
+
+  const botDiv = document.createElement('div');
+  botDiv.className = 'ai-msg bot';
+  botDiv.textContent = '⏳ Criando projeto e calculando parâmetros...';
+  aiChatList.appendChild(botDiv);
+  aiChatList.scrollTop = aiChatList.scrollHeight;
+
+  try {
+    const design = await askAIDesigner(promptText, aiConfig);
+    botDiv.textContent = design.reply;
+
+    if (design.items && design.items.length > 0) {
+      const box = document.createElement('div');
+      box.className = 'ai-preview-box';
+      box.innerHTML = buildCombinedPreviewSVG(design.items);
+
+      const applyBtn = document.createElement('button');
+      applyBtn.className = 'success';
+      applyBtn.textContent = '⚡ Jogar na Mesa (Configurado)';
+      applyBtn.onclick = () => {
+        const msg = applyAIDesignToWorkspace(design);
+        applyBtn.textContent = msg;
+        applyBtn.disabled = true;
+      };
+      box.appendChild(applyBtn);
+      botDiv.appendChild(box);
+    }
+  } catch (err) {
+    botDiv.textContent = `❌ Erro na IA: ${err.message}`;
+  }
+  aiChatList.scrollTop = aiChatList.scrollHeight;
+}
+
+document.getElementById('btnAISend').onclick = handleAISend;
+document.getElementById('aiPromptInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    handleAISend();
+  }
+});
