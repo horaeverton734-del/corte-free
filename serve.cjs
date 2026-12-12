@@ -54,12 +54,8 @@ async function handleAIProxy(req, res) {
     if (provider === 'gemini') {
       const key = (body.apiKey || process.env.GEMINI_API_KEY || '').trim();
       const model = body.model || 'gemini-2.5-flash';
-      const isVertexExpress = key.startsWith('AQ.');
-      const url = isVertexExpress
-        ? `https://aiplatform.googleapis.com/v1/publishers/google/models/${model}:generateContent`
-        : `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`;
-      const headers = { 'Content-Type': 'application/json' };
-      if (isVertexExpress) headers['x-goog-api-key'] = key;
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+      const headers = { 'Content-Type': 'application/json', 'x-goog-api-key': key };
 
       const contents = messages.map(m => ({
         role: m.role === 'assistant' ? 'model' : 'user',
