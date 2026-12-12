@@ -1,5 +1,5 @@
 import { state, genId, pushHistory } from './state.js';
-import { getShapeBounds, getSelectionBounds, shapeToPolylines, filletCornerInSubpath } from './geometry.js';
+import { getShapeBounds, getSelectionBounds, shapeToPolylines, filletCornerInSubpath, rotatePoint } from './geometry.js';
 import { convertShapeToPath } from './vector_ops.js';
 import { grbl } from './grbl.js';
 
@@ -239,7 +239,11 @@ export class WorkspaceCanvas {
             bounds: b,
             cx: b.minX + b.w / 2,
             cy: b.minY + b.h / 2,
-            orig: selected.map(s => ({ id: s.id, x: s.x, y: s.y, w: s.w, h: s.h, rotation: s.rotation || 0 }))
+            orig: selected.map(s => ({
+              id: s.id, x: s.x, y: s.y, w: s.w, h: s.h,
+              scx: s.x + s.w / 2, scy: s.y + s.h / 2,
+              rotation: s.rotation || 0
+            }))
           };
           return;
         }
@@ -344,13 +348,15 @@ export class WorkspaceCanvas {
         const { cx, cy, orig } = this.dragStart;
         const startAng = Math.atan2(this.dragStart.y - cy, this.dragStart.x - cx);
         const curAng = Math.atan2(w.y - cy, w.x - cx);
-        const deltaDeg = ((curAng - startAng) * 180) / Math.PI;
+        let deltaDeg = ((curAng - startAng) * 180) / Math.PI;
+        if (e.shiftKey) deltaDeg = Math.round(deltaDeg / 15) * 15;
         for (const o of orig) {
           const s = state.shapes.find(item => item.id === o.id);
           if (s) {
-            let ang = o.rotation - deltaDeg;
-            if (e.shiftKey) ang = Math.round(ang / 15) * 15;
-            s.rotation = Math.round(ang);
+            s.rotation = Math.round(o.rotation + deltaDeg);
+            const nc = rotatePoint(o.scx, o.scy, cx, cy, deltaDeg);
+            s.x = Math.round((nc.x - s.w / 2) * 10) / 10;
+            s.y = Math.round((nc.y - s.h / 2) * 10) / 10;
           }
         }
         this.onUpdate();

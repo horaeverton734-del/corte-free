@@ -149,23 +149,40 @@ function textToPolylines(shape) {
 
 export function getShapeBounds(shape) {
   if (shape.type === 'line') {
-    const x1 = shape.x;
-    const y1 = shape.y;
-    const x2 = shape.x + shape.w;
-    const y2 = shape.y + shape.h;
+    const cx = shape.x + shape.w / 2;
+    const cy = shape.y + shape.h / 2;
+    const rot = shape.rotation || 0;
+    const p1 = rotatePoint(shape.x, shape.y, cx, cy, rot);
+    const p2 = rotatePoint(shape.x + shape.w, shape.y + shape.h, cx, cy, rot);
     return {
-      minX: Math.min(x1, x2),
-      minY: Math.min(y1, y2),
-      maxX: Math.max(x1, x2),
-      maxY: Math.max(y1, y2)
+      minX: Math.min(p1.x, p2.x),
+      minY: Math.min(p1.y, p2.y),
+      maxX: Math.max(p1.x, p2.x),
+      maxY: Math.max(p1.y, p2.y)
     };
   }
-  return {
-    minX: shape.x,
-    minY: shape.y,
-    maxX: shape.x + Math.abs(shape.w),
-    maxY: shape.y + Math.abs(shape.h)
-  };
+  const w = Math.abs(shape.w);
+  const h = Math.abs(shape.h);
+  const rot = shape.rotation || 0;
+  if (!rot) {
+    return { minX: shape.x, minY: shape.y, maxX: shape.x + w, maxY: shape.y + h };
+  }
+  const cx = shape.x + w / 2;
+  const cy = shape.y + h / 2;
+  const corners = [
+    rotatePoint(shape.x, shape.y, cx, cy, rot),
+    rotatePoint(shape.x + w, shape.y, cx, cy, rot),
+    rotatePoint(shape.x + w, shape.y + h, cx, cy, rot),
+    rotatePoint(shape.x, shape.y + h, cx, cy, rot)
+  ];
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const c of corners) {
+    if (c.x < minX) minX = c.x;
+    if (c.y < minY) minY = c.y;
+    if (c.x > maxX) maxX = c.x;
+    if (c.y > maxY) maxY = c.y;
+  }
+  return { minX, minY, maxX, maxY };
 }
 
 export function getSelectionBounds(shapes) {
