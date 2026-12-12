@@ -16,8 +16,106 @@ const MIME_TYPES = {
   '.ico': 'image/x-icon'
 };
 
+function getServerAIProvider() {
+  if (process.env.GEMINI_API_KEY) return 'gemini';
+  if (process.env.GROQ_API_KEY) return 'groq';
+  if (process.env.OPENAI_API_KEY) return 'openai';
+  return null;
+}
+
+function readJsonBody(req) {
+  return new Promise((resolve, reject) => {
+    let raw = '';
+    req.on('data', chunk => {
+      raw += chunk;
+      if (raw.length > 2e6) reject(new Error('Payload muito grande'));
+    });
+    req.on('end', () => {
+      try { resolve(JSON.parse(raw || '{}')); }
+      catch (e) { reject(e); }
+    });
+  });
+}
+
+async function handleAIProxy(req, res) {
+  try {
+    const body = await readJsonBody(req);
+    const provider = body.provider && body.provider !== 'server' ? body.provider : getServerAIProvider();
+    if (!provider) {
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'Nenhuma API Key configurada no servidor (GEMINI_API_KEY / GROQ_API_KEY / OPENAI_API_KEY).' }));
+      return;
+    }
+
+    const messages = Array.isArray(body.messages) ? body.messages : [];
+    const systemPrompt = body.systemPrompt || '';
+    let replyText = '';
+
+    if (provider === 'gemini') {
+      const key = body.apiKey || process.env.GEMINI_API_KEY;
+      const model = body.model || 'gemini-2.5-flash';
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`;
+      const contents = messages.map(m => ({
+        role: m.role === 'assistant' ? 'model' : 'user',
+        parts: [{ text: m.content }]
+      }));
+      const r = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: systemPrompt ? { parts: [{ text: systemPrompt }] } : undefined,
+          contents,
+          generationConfig: { responseMimeType: 'application/json' }
+        })
+      });
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.error?.message || `Gemini HTTP ${r.status}`);
+      replyText = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    } else {
+      const key = body.apiKey || (provider === 'groq' ? process.env.GROQ_API_KEY : process.env.OPENAI_API_KEY);
+      const endpoint = provider === 'groq'
+        ? 'https://api.groq.com/openai/v1/chat/completions'
+        : 'https://api.openai.com/v1/chat/completions';
+      const model = body.model || (provider === 'groq' ? 'llama-3.3-70b-versatile' : 'gpt-4o-mini');
+      const r = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+        body: JSON.stringify({
+          model,
+          messages: [
+            ...(systemPrompt ? [{ role: 'system', content: systemPrompt }] : []),
+            ...messages
+          ]
+        })
+      });
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.error?.message || `API HTTP ${r.status}`);
+      replyText = data.choices?.[0]?.message?.content || '';
+    }
+
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ text: replyText }));
+  } catch (err) {
+    res.writeHead(500, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ error: err.message }));
+  }
+}
+
 const server = http.createServer((req, res) => {
   const urlPath = (req.url || '/').split('?')[0];
+
+  if (urlPath === '/api/ai/status' && req.method === 'GET') {
+    const provider = getServerAIProvider();
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify({ configured: Boolean(provider), provider }));
+    return;
+  }
+
+  if (urlPath === '/api/ai' && req.method === 'POST') {
+    handleAIProxy(req, res);
+    return;
+  }
+
   let filePath = path.join(ROOT, urlPath === '/' ? 'index.html' : urlPath);
 
   if (!filePath.startsWith(ROOT)) {

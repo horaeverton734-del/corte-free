@@ -987,6 +987,8 @@ function applyAIDesignToWorkspace(design) {
   return `✅ Jogado na mesa! Tempo estimado: ${mins}m ${secs}s | Corte: ${job.cutDist.toFixed(0)} mm.`;
 }
 
+const aiChatHistory = [];
+
 async function handleAISend() {
   const inp = document.getElementById('aiPromptInput');
   const promptText = inp.value.trim();
@@ -1000,12 +1002,16 @@ async function handleAISend() {
 
   const botDiv = document.createElement('div');
   botDiv.className = 'ai-msg bot';
-  botDiv.textContent = '⏳ Criando projeto e calculando parâmetros...';
+  botDiv.textContent = '⏳ Pensando...';
   aiChatList.appendChild(botDiv);
   aiChatList.scrollTop = aiChatList.scrollHeight;
 
   try {
-    const design = await askAIDesigner(promptText, aiConfig);
+    const design = await askAIDesigner(promptText, aiConfig, aiChatHistory);
+    aiChatHistory.push({ role: 'user', content: promptText });
+    aiChatHistory.push({ role: 'assistant', content: JSON.stringify(design) });
+    if (aiChatHistory.length > 16) aiChatHistory.splice(0, 2);
+
     botDiv.textContent = design.reply;
 
     if (design.items && design.items.length > 0) {
