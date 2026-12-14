@@ -1167,15 +1167,62 @@ document.getElementById('btnAlignTop').onclick = () => {
 
 function toggleGroupSelected() {
   const sel = state.shapes.filter(s => state.selectedIds.has(s.id));
-  if (sel.length < 2 && !sel[0]?.groupId) return;
-  pushHistory();
+  if (!sel.length) return;
+
   const allGrouped = sel.every(s => s.groupId && s.groupId === sel[0].groupId);
   if (allGrouped) {
+    pushHistory();
     sel.forEach(s => { delete s.groupId; });
-  } else {
-    const gid = 'grp_' + Date.now();
-    sel.forEach(s => { s.groupId = gid; });
+    ws.draw();
+    return;
   }
+
+  // Se houver path(s) composto(s) com múltiplos subpaths internos (ex: furos, rasgos), explode em formas separadas
+  const hasMultiSubpath = sel.some(s => s.type === 'path' && s.subpaths && s.subpaths.length > 1);
+  if (sel.length === 1 && hasMultiSubpath) {
+    pushHistory();
+    const s = sel[0];
+    const sx = s.baseW ? s.w / s.baseW : 1;
+    const sy = s.baseH ? s.h / s.baseH : 1;
+    const newShapes = [];
+    for (const sub of s.subpaths) {
+      if (sub.length < 2) continue;
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      const worldPts = sub.map(pt => {
+        const px = s.x + pt.x * sx;
+        const py = s.y + pt.y * sy;
+        if (px < minX) minX = px; if (py < minY) minY = py;
+        if (px > maxX) maxX = px; if (py > maxY) maxY = py;
+        return { x: px, y: py };
+      });
+      const nw = Math.max(0.5, maxX - minX);
+      const nh = Math.max(0.5, maxY - minY);
+      newShapes.push({
+        id: genId(),
+        type: 'path',
+        layer: s.layer,
+        x: minX,
+        y: minY,
+        w: nw,
+        h: nh,
+        baseW: nw,
+        baseH: nh,
+        rotation: s.rotation || 0,
+        subpaths: [worldPts.map(p => ({ x: p.x - minX, y: p.y - minY }))]
+      });
+    }
+    state.shapes = state.shapes.filter(item => item.id !== s.id);
+    state.shapes.push(...newShapes);
+    state.selectedIds = new Set(newShapes.map(n => n.id));
+    onCanvasUpdate();
+    ws.draw();
+    return;
+  }
+
+  if (sel.length < 2) return;
+  pushHistory();
+  const gid = 'grp_' + Date.now();
+  sel.forEach(s => { s.groupId = gid; });
   ws.draw();
 }
 document.getElementById('btnGroup').onclick = toggleGroupSelected;
