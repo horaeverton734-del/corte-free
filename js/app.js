@@ -1196,35 +1196,39 @@ window.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'g') { e.preventDefault(); toggleGroupSelected(); }
 });
 
-// --- PONTE DIRETA ANTIGRAVITY / MCP <-> CORTEFREE ---
-if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
-  setInterval(async () => {
-    try {
-      const r = await fetch('/api/bridge/poll');
-      if (!r.ok) return;
-      const data = await r.json();
-      if (data.items && data.items.length > 0) {
-        for (const cmd of data.items) {
-          if (cmd.action === 'clear') {
-            pushHistory();
-            state.shapes = [];
-            state.selectedIds.clear();
-            onCanvasUpdate();
-            ws.draw();
-          } else if (cmd.action === 'apply_design' && cmd.design) {
-            applyAIDesignToWorkspace(cmd.design);
-          }
+// --- PONTE DIRETA ANTIGRAVITY / MCP <-> CORTEFREE (Local e Render) ---
+document.getElementById('btnCopyMCP').onclick = () => {
+  const mcpUrl = `${location.origin}/mcp`;
+  navigator.clipboard?.writeText(mcpUrl).catch(() => {});
+  alert(`Ponte MCP ativa!\n\nURL MCP copiada:\n${mcpUrl}\n\nPara usar comigo (Cook45/Antigravity), basta deixar o CorteFree aberto e me pedir a peça aqui no chat!`);
+};
+
+setInterval(async () => {
+  try {
+    const r = await fetch('/api/bridge/poll');
+    if (!r.ok) return;
+    const data = await r.json();
+    if (data.items && data.items.length > 0) {
+      for (const cmd of data.items) {
+        if (cmd.action === 'clear') {
+          pushHistory();
+          state.shapes = [];
+          state.selectedIds.clear();
+          onCanvasUpdate();
+          ws.draw();
+        } else if (cmd.action === 'apply_design' && cmd.design) {
+          applyAIDesignToWorkspace(cmd.design);
         }
-        fetch('/api/bridge/state', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            shapesCount: state.shapes.length,
-            machine: state.machine,
-            shapes: state.shapes.map(s => ({ id: s.id, type: s.type, layer: s.layer, x: s.x, y: s.y, w: s.w, h: s.h }))
-          })
-        }).catch(() => {});
       }
-    } catch {}
-  }, 1500);
-}
+      fetch('/api/bridge/state', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          shapesCount: state.shapes.length,
+          machine: state.machine,
+          shapes: state.shapes.map(s => ({ id: s.id, type: s.type, layer: s.layer, x: s.x, y: s.y, w: s.w, h: s.h }))
+        })
+      }).catch(() => {});
+    }
+  } catch {}
+}, 1500);
