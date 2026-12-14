@@ -1,6 +1,6 @@
 import { state, genId, pushHistory } from './state.js';
 import { getShapeBounds, getSelectionBounds, shapeToPolylines, filletCornerInSubpath, rotatePoint } from './geometry.js';
-import { convertShapeToPath } from './vector_ops.js';
+import { convertShapeToPath, chamferCornerInSubpath } from './vector_ops.js';
 import { grbl } from './grbl.js';
 
 export class WorkspaceCanvas {
@@ -226,6 +226,31 @@ export class WorkspaceCanvas {
         return;
       }
 
+      if (state.tool === 'chamfer') {
+        const rad = parseFloat(document.getElementById('filletRadius')?.value) || 10;
+        let hn = this.hitTestNode(w.x, w.y, true);
+        if (!hn) {
+          const hit = this.hitTest(w.x, w.y);
+          if (hit && hit.type !== 'path' && hit.type !== 'image') {
+            pushHistory();
+            const p = convertShapeToPath(hit);
+            const idx = state.shapes.findIndex(s => s.id === hit.id);
+            state.shapes[idx] = p;
+            state.selectedIds = new Set([p.id]);
+            hn = this.hitTestNode(w.x, w.y, true);
+          }
+        }
+        if (hn) {
+          const s = state.shapes.find(item => item.id === hn.shapeId);
+          if (s && s.type === 'path') {
+            pushHistory();
+            s.subpaths[hn.subIdx] = chamferCornerInSubpath(s.subpaths[hn.subIdx], hn.ptIdx, rad);
+            this.draw();
+          }
+        }
+        return;
+      }
+
       if (state.tool === 'select') {
         const handle = this.hitTestHandle(sx, sy);
         if (handle) {
@@ -253,7 +278,11 @@ export class WorkspaceCanvas {
           if (!e.shiftKey && !state.selectedIds.has(hit.id)) {
             state.selectedIds.clear();
           }
-          state.selectedIds.add(hit.id);
+          if (hit.groupId) {
+            state.shapes.filter(s => s.groupId === hit.groupId).forEach(s => state.selectedIds.add(s.id));
+          } else {
+            state.selectedIds.add(hit.id);
+          }
           this.dragging = 'move';
           this.dragStart = {
             x: w.x,
@@ -797,7 +826,7 @@ export class WorkspaceCanvas {
         ctx.restore();
 
         // Desenha nós se ferramenta Edit Nodes, StartPoint ou Fillet estiver ativa
-        if ((state.tool === 'nodes' || state.tool === 'startpoint' || state.tool === 'fillet') && s.type === 'path') {
+        if ((state.tool === 'nodes' || state.tool === 'startpoint' || state.tool === 'fillet' || state.tool === 'chamfer') && s.type === 'path') {
           const sx = s.baseW ? s.w / s.baseW : 1;
           const sy = s.baseH ? s.h / s.baseH : 1;
           s.subpaths.forEach((sub, si) => {

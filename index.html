@@ -51,37 +51,64 @@
 
   <!-- WORKSPACE -->
   <main class="workspace">
-    <!-- LEFT TOOLBAR (Estilo LightBurn Completo) -->
+    <!-- LEFT TOOLBAR (Grade por Seção: Desenhar / Editar / Organizar - Laser MDF) -->
     <aside class="left-toolbar">
-      <button class="tool-btn active" data-tool="select" title="Selecionar (V)">⌖</button>
-      <button class="tool-btn" data-tool="pen" title="Lápis / Desenhar Linhas (clique p/ vértices, 2x clique fecha)">✎</button>
-      <button class="tool-btn" data-tool="rect" title="Retângulo (R)">▭</button>
-      <button class="tool-btn" data-tool="ellipse" title="Elipse / Círculo (E)">◯</button>
-      <button class="tool-btn" data-tool="polygon" title="Polígono Regular (Hexágono)">⬡</button>
-      <button class="tool-btn" data-tool="nodes" title="Editar Nós (D=del, I=inserir, B=quebrar)">⏣</button>
-      <button class="tool-btn" data-tool="tabs" title="Adicionar/Remover Tabs (Pontes na borda)">⊔</button>
-      <button class="tool-btn" data-tool="text" title="Texto (A)">A</button>
-      <button class="tool-btn" data-tool="locate" title="Posicionar Laser no Ponto Clicado">📍</button>
-      <button class="tool-btn" data-tool="measure" title="Régua (Medir distância em mm)">📏</button>
-      <div style="height:1px;width:32px;background:var(--border);margin:3px 0;"></div>
-      <button class="tool-btn" id="btnSideOffset" title="Offset (Contorno interno/externo)">◎</button>
-      <button class="tool-btn" id="btnSideWeld" title="Weld (Soldar várias formas)">⊞</button>
-      <button class="tool-btn" id="btnSideUnion" title="Boolean Union (União)">∪</button>
-      <button class="tool-btn" id="btnSideSub" title="Boolean Subtract (Subtrair)">⊖</button>
-      <button class="tool-btn" id="btnSideInter" title="Boolean Intersection (Interseção)">∩</button>
-      <button class="tool-btn" id="btnGridArr" title="Grid Array (Grade)">▦</button>
-      <button class="tool-btn" id="btnCircArr" title="Circular Array (Círculo)">❂</button>
-      <button class="tool-btn" data-tool="startpoint" title="Definir Ponto Inicial de Corte">↱</button>
-      <button class="tool-btn" data-tool="fillet" title="Arredondar Cantos (Radius)">╭</button>
-      <div class="radius-box">
-        <label>Radius:</label>
-        <input type="number" id="filletRadius" value="10.0" min="0.5" step="0.5" />
+      <div>
+        <div class="tool-section-title">Desenhar</div>
+        <div class="tool-grid">
+          <button class="tool-btn active" data-tool="select" title="Selecionar (V)">⌖</button>
+          <button class="tool-btn" data-tool="nodes" title="Editar Nós (D=del, I=inserir, B=quebrar)">⏣</button>
+          <button class="tool-btn" data-tool="pen" title="Polilinha / Lápis (2x clique fecha)">✎</button>
+          <button class="tool-btn" data-tool="rect" title="Retângulo (R)">▭</button>
+          <button class="tool-btn" data-tool="slot" title="Oblongo / Slot (rasgo arredondado)">⬭</button>
+          <button class="tool-btn" data-tool="ellipse" title="Círculo / Elipse (E)">◯</button>
+          <button class="tool-btn" data-tool="polygon" title="Polígono Regular (Hexágono)">⬡</button>
+          <button class="tool-btn" data-tool="star" title="Estrela">★</button>
+          <button class="tool-btn" data-tool="text" title="Texto direto na tela (A)">A</button>
+          <button class="tool-btn" id="btnTrace" title="Vetorizar Imagem (Trace Image)">🖼</button>
+          <button class="tool-btn" id="btnQR" title="Gerar QR Code Offline">⌗</button>
+          <button class="tool-btn" data-tool="measure" title="Régua / Medir (mm)">📏</button>
+          <button class="tool-btn" data-tool="locate" title="Posicionar Laser no Ponto">📍</button>
+        </div>
       </div>
-      <div style="height:1px;width:32px;background:var(--border);margin:3px 0;"></div>
-      <button class="tool-btn" id="btnQR" title="Gerar QR Code Offline">⌗</button>
-      <button class="tool-btn" id="btnTrace" title="Vetorizar Imagem (Trace Image)">🖼</button>
-      <button class="tool-btn" id="btnFit" title="Ajustar Mesa na Tela (F)">⛶</button>
-      <button class="tool-btn danger" id="btnDelete" title="Excluir Selecionado (Del)">🗑</button>
+
+      <div>
+        <div class="tool-section-title">Editar</div>
+        <div class="tool-grid">
+          <button class="tool-btn" data-tool="fillet" title="Arredondar Canto (Fillet)">╭</button>
+          <button class="tool-btn" data-tool="chamfer" title="Chanfrar Canto (Chamfer)">⌜</button>
+          <button class="tool-btn" id="btnSideOffset" title="Offset (Contorno interno/externo)">◎</button>
+          <button class="tool-btn" id="btnSideWeld" title="Soldar (Weld)">⊞</button>
+          <button class="tool-btn" id="btnSideUnion" title="União Booleana">∪</button>
+          <button class="tool-btn" id="btnSideSub" title="Subtrair Booleana">⊖</button>
+          <button class="tool-btn" id="btnSideInter" title="Interseção Booleana">∩</button>
+          <button class="tool-btn" id="btnClosePath" title="Fechar Contorno Aberto">⏢</button>
+          <button class="tool-btn" data-tool="tabs" title="Tabs / Pontes Manuais na Borda">⊔</button>
+          <button class="tool-btn" data-tool="startpoint" title="Ponto Inicial de Corte">↱</button>
+          <button class="tool-btn" id="btnSideToPath" title="Converter p/ Path">⤢</button>
+          <button class="tool-btn danger" id="btnDelete" title="Excluir Selecionado (Del)">🗑</button>
+        </div>
+        <div class="radius-box">
+          <label>Raio / Chanfro (mm):</label>
+          <input type="number" id="filletRadius" value="10.0" min="0.5" step="0.5" />
+        </div>
+      </div>
+
+      <div>
+        <div class="tool-section-title">Organizar</div>
+        <div class="tool-grid">
+          <button class="tool-btn" id="btnSideCenter" title="Centralizar na Mesa">⌖</button>
+          <button class="tool-btn" id="btnSideFlipH" title="Espelhar Horizontal">⇄</button>
+          <button class="tool-btn" id="btnSideFlipV" title="Espelhar Vertical">⇅</button>
+          <button class="tool-btn" id="btnAlignLeft" title="Alinhar à Esquerda">⫷</button>
+          <button class="tool-btn" id="btnAlignTop" title="Alinhar ao Topo">⊤</button>
+          <button class="tool-btn" id="btnGridArr" title="Grid Array (Grade)">▦</button>
+          <button class="tool-btn" id="btnCircArr" title="Circular Array">❂</button>
+          <button class="tool-btn" id="btnGroup" title="Agrupar / Desagrupar (Ctrl+G)">🔗</button>
+          <button class="tool-btn" id="btnNest" title="Nesting (Aproveitar Chapa MDF)">🧩</button>
+          <button class="tool-btn" id="btnFit" title="Ajustar Mesa na Tela (F)">⛶</button>
+        </div>
+      </div>
     </aside>
 
     <!-- AI DESIGNER CHAT PANEL -->
@@ -459,6 +486,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=8"></script>
+  <script type="module" src="js/app.js?v=9"></script>
 </body>
 </html>

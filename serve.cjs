@@ -158,8 +158,152 @@ async function handleAIImage(req, res) {
   }
 }
 
+// Ponte Local & Servidor MCP (Antigravity / Claude / ChatGPT -> CorteFree em tempo real)
+const bridgeQueue = [];
+let lastBedState = { shapesCount: 0, shapes: [], machine: { width: 400, height: 400 } };
+
+const MCP_TOOLS = [
+  {
+    name: 'add_plate',
+    description: 'Cria uma placa retangular em MDF com cantos arredondados opcionais, furo e texto gravado.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        width: { type: 'number', description: 'Largura em mm' },
+        height: { type: 'number', description: 'Altura em mm' },
+        cornerRadius: { type: 'number', description: 'Raio dos cantos em mm' },
+        text: { type: 'string', description: 'Texto opcional para gravar' },
+        thicknessMm: { type: 'number', description: 'Espessura do MDF (3 ou 6)' }
+      },
+      required: ['width', 'height']
+    }
+  },
+  {
+    name: 'add_svg',
+    description: 'Envia um SVG vetorial para a mesa do CorteFree em uma camada (cut, engrave_line ou engrave_fill).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        svg: { type: 'string' },
+        role: { type: 'string', enum: ['cut', 'engrave_line', 'engrave_fill'] },
+        x: { type: 'number' },
+        y: { type: 'number' },
+        w: { type: 'number' },
+        h: { type: 'number' }
+      },
+      required: ['svg']
+    }
+  },
+  {
+    name: 'clear_bed',
+    description: 'Limpa todos os objetos da mesa do CorteFree.',
+    inputSchema: { type: 'object', properties: {} }
+  },
+  {
+    name: 'get_bed_state',
+    description: 'Retorna o estado atual da mesa e objetos no CorteFree.',
+    inputSchema: { type: 'object', properties: {} }
+  }
+];
+
+async function handleMCP(req, res) {
+  try {
+    const rpc = await readJsonBody(req);
+    const id = rpc.id ?? null;
+    let result = {};
+
+    if (rpc.method === 'initialize') {
+      result = {
+        protocolVersion: '2024-11-05',
+        capabilities: { tools: {} },
+        serverInfo: { name: 'cortefree-mcp', version: '1.0.0' }
+      };
+    } else if (rpc.method === 'tools/list') {
+      result = { tools: MCP_TOOLS };
+    } else if (rpc.method === 'tools/call') {
+      const { name, arguments: args = {} } = rpc.params || {};
+      if (name === 'get_bed_state') {
+        result = { content: [{ type: 'text', text: JSON.stringify(lastBedState) }] };
+      } else if (name === 'clear_bed') {
+        bridgeQueue.push({ action: 'clear' });
+        result = { content: [{ type: 'text', text: 'Mesa limpa na fila.' }] };
+      } else if (name === 'add_plate') {
+        const w = Number(args.width) || 200;
+        const h = Number(args.height) || 100;
+        const r = Number(args.cornerRadius) || 10;
+        const thick = Number(args.thicknessMm) === 6 ? 6 : 3;
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}"><rect x="0" y="0" width="${w}" height="${h}" rx="${r}" /></svg>`;
+        const items = [{ role: 'cut', label: 'Placa', svg, x: 30, y: 30, w, h }];
+        if (args.text) {
+          items.push({ role: 'engrave_fill', label: 'Texto', text: String(args.text), x: 45, y: 30 + h * 0.35, w: Math.max(20, w - 30), h: Math.max(12, h * 0.3) });
+        }
+        bridgeQueue.push({
+          action: 'apply_design',
+          design: {
+            material: `MDF ${thick}mm`,
+            cutPreset: thick === 6 ? { speed: 150, maxPower: 95, passes: 4, kerf: 0.12 } : { speed: 240, maxPower: 90, passes: 2, kerf: 0.1 },
+            engraveFillPreset: { speed: 2500, maxPower: 45, passes: 1, interval: 0.12 },
+            items
+          }
+        });
+        result = { content: [{ type: 'text', text: `Placa ${w}x${h}mm (MDF ${thick}mm) enviada para a mesa do CorteFree.` }] };
+      } else if (name === 'add_svg') {
+        bridgeQueue.push({
+          action: 'apply_design',
+          design: { items: [{ role: args.role || 'cut', svg: args.svg, x: args.x ?? 30, y: args.y ?? 30, w: args.w, h: args.h }] }
+        });
+        result = { content: [{ type: 'text', text: 'SVG enviado para a mesa do CorteFree.' }] };
+      }
+    }
+
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ jsonrpc: '2.0', id, result }));
+  } catch (err) {
+    res.writeHead(400, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ jsonrpc: '2.0', error: { code: -32603, message: err.message } }));
+  }
+}
+
 const server = http.createServer((req, res) => {
   const urlPath = (req.url || '/').split('?')[0];
+
+  if (urlPath === '/mcp' && req.method === 'POST') {
+    handleMCP(req, res);
+    return;
+  }
+
+  if (urlPath === '/api/bridge/push' && req.method === 'POST') {
+    readJsonBody(req).then(payload => {
+      bridgeQueue.push(payload);
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: true, queued: bridgeQueue.length }));
+    }).catch(e => {
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: e.message }));
+    });
+    return;
+  }
+
+  if (urlPath === '/api/bridge/poll' && req.method === 'GET') {
+    const items = bridgeQueue.splice(0, bridgeQueue.length);
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify({ items }));
+    return;
+  }
+
+  if (urlPath === '/api/bridge/state') {
+    if (req.method === 'POST') {
+      readJsonBody(req).then(st => {
+        lastBedState = st;
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true }));
+      }).catch(() => { res.writeHead(400); res.end(); });
+    } else {
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify(lastBedState));
+    }
+    return;
+  }
 
   if (urlPath === '/api/ai/status' && req.method === 'GET') {
     const provider = getServerAIProvider();

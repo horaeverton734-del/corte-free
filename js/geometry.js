@@ -55,6 +55,36 @@ export function shapeToPolylines(shape) {
       pts.push(rotatePoint(cx + Math.cos(a) * rx, cy + Math.sin(a) * ry, cx, cy, rot));
     }
     polys.push(pts);
+  } else if (shape.type === 'slot') {
+    const r = Math.min(Math.abs(shape.w), Math.abs(shape.h)) / 2;
+    const x = shape.x, y = shape.y, w = shape.w, h = shape.h;
+    const pts = [];
+    const arc = (acx, acy, a0, a1) => {
+      for (let i = 0; i <= 12; i++) {
+        const a = a0 + ((a1 - a0) * i) / 12;
+        pts.push({ x: acx + Math.cos(a) * r, y: acy + Math.sin(a) * r });
+      }
+    };
+    if (w >= h) {
+      arc(x + w - r, y + r, -Math.PI / 2, Math.PI / 2);
+      arc(x + r, y + r, Math.PI / 2, Math.PI * 1.5);
+    } else {
+      arc(x + r, y + h - r, 0, Math.PI);
+      arc(x + r, y + r, Math.PI, Math.PI * 2);
+    }
+    pts.push({ ...pts[0] });
+    polys.push(pts.map(p => rotatePoint(p.x, p.y, cx, cy, rot)));
+  } else if (shape.type === 'star') {
+    const points = Math.max(5, shape.points || 5);
+    const rx = shape.w / 2;
+    const ry = shape.h / 2;
+    const pts = [];
+    for (let i = 0; i <= points * 2; i++) {
+      const a = (i / (points * 2)) * Math.PI * 2 + Math.PI / 2;
+      const mult = i % 2 === 0 ? 1 : 0.42;
+      pts.push(rotatePoint(cx + Math.cos(a) * rx * mult, cy + Math.sin(a) * ry * mult, cx, cy, rot));
+    }
+    polys.push(pts);
   } else if (shape.type === 'ellipse') {
     const steps = 64;
     const rx = shape.w / 2;

@@ -5,7 +5,7 @@ import { generateJob } from './cam.js';
 import { LaserSim3D } from './sim3d.js';
 import { grbl } from './grbl.js';
 import { getSelectionBounds, rotatePoint, offsetPolyline, isClosedPoly } from './geometry.js';
-import { convertShapeToPath, booleanShapes, traceImageShape, exportToSVG, exportToDXF, generateQRShape } from './vector_ops.js';
+import { convertShapeToPath, booleanShapes, traceImageShape, exportToSVG, exportToDXF, generateQRShape, nestShapesOnBed } from './vector_ops.js';
 import { askAIDesigner, generateAIImage, loadAIConfig, saveAIConfig } from './ai_designer.js';
 
 if ('serviceWorker' in navigator) {
@@ -204,12 +204,29 @@ function deleteSelected() {
   ws.draw();
 }
 
-document.getElementById('btnToPath').onclick = () => {
+function convertSelectedToPath() {
   if (!state.selectedIds.size) return;
   pushHistory();
   state.shapes = state.shapes.map(s => state.selectedIds.has(s.id) ? convertShapeToPath(s) : s);
   state.tool = 'nodes';
   onCanvasUpdate();
+  ws.draw();
+}
+document.getElementById('btnToPath').onclick = convertSelectedToPath;
+document.getElementById('btnSideToPath').onclick = convertSelectedToPath;
+
+document.getElementById('btnClosePath').onclick = () => {
+  const sel = state.shapes.filter(s => state.selectedIds.has(s.id) && s.type === 'path');
+  if (!sel.length) return alert('Selecione um Path aberto para fechar o contorno.');
+  pushHistory();
+  sel.forEach(s => {
+    s.subpaths.forEach(sub => {
+      if (sub.length >= 2) {
+        const a = sub[0], b = sub[sub.length - 1];
+        if (Math.hypot(a.x - b.x, a.y - b.y) > 0.05) sub.push({ ...a });
+      }
+    });
+  });
   ws.draw();
 };
 
@@ -1123,3 +1140,91 @@ document.getElementById('aiPromptInput').addEventListener('keydown', e => {
     handleAISend();
   }
 });
+
+// --- NOVOS BOTÕES DA GRADE ORGANIZAR ---
+const centerSelected = () => document.getElementById('btnCenter').click();
+document.getElementById('btnSideCenter').onclick = centerSelected;
+document.getElementById('btnSideFlipH').onclick = () => flipSelected(true, false);
+document.getElementById('btnSideFlipV').onclick = () => flipSelected(false, true);
+
+document.getElementById('btnAlignLeft').onclick = () => {
+  const sel = state.shapes.filter(s => state.selectedIds.has(s.id));
+  if (sel.length < 2) return;
+  pushHistory();
+  const b = getSelectionBounds(sel);
+  sel.forEach(s => { s.x -= (s.x - b.minX); });
+  onCanvasUpdate(); ws.draw();
+};
+
+document.getElementById('btnAlignTop').onclick = () => {
+  const sel = state.shapes.filter(s => state.selectedIds.has(s.id));
+  if (sel.length < 2) return;
+  pushHistory();
+  const b = getSelectionBounds(sel);
+  sel.forEach(s => { s.y += (b.maxY - (s.y + s.h)); });
+  onCanvasUpdate(); ws.draw();
+};
+
+function toggleGroupSelected() {
+  const sel = state.shapes.filter(s => state.selectedIds.has(s.id));
+  if (sel.length < 2 && !sel[0]?.groupId) return;
+  pushHistory();
+  const allGrouped = sel.every(s => s.groupId && s.groupId === sel[0].groupId);
+  if (allGrouped) {
+    sel.forEach(s => { delete s.groupId; });
+  } else {
+    const gid = 'grp_' + Date.now();
+    sel.forEach(s => { s.groupId = gid; });
+  }
+  ws.draw();
+}
+document.getElementById('btnGroup').onclick = toggleGroupSelected;
+
+document.getElementById('btnNest').onclick = () => {
+  const target = state.selectedIds.size > 0
+    ? state.shapes.filter(s => state.selectedIds.has(s.id))
+    : state.shapes;
+  if (!target.length) return;
+  pushHistory();
+  nestShapesOnBed(target, state.machine.width, state.machine.height, 4);
+  onCanvasUpdate();
+  ws.draw();
+};
+
+window.addEventListener('keydown', e => {
+  if (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA') return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'g') { e.preventDefault(); toggleGroupSelected(); }
+});
+
+// --- PONTE DIRETA ANTIGRAVITY / MCP <-> CORTEFREE ---
+if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
+  setInterval(async () => {
+    try {
+      const r = await fetch('/api/bridge/poll');
+      if (!r.ok) return;
+      const data = await r.json();
+      if (data.items && data.items.length > 0) {
+        for (const cmd of data.items) {
+          if (cmd.action === 'clear') {
+            pushHistory();
+            state.shapes = [];
+            state.selectedIds.clear();
+            onCanvasUpdate();
+            ws.draw();
+          } else if (cmd.action === 'apply_design' && cmd.design) {
+            applyAIDesignToWorkspace(cmd.design);
+          }
+        }
+        fetch('/api/bridge/state', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            shapesCount: state.shapes.length,
+            machine: state.machine,
+            shapes: state.shapes.map(s => ({ id: s.id, type: s.type, layer: s.layer, x: s.x, y: s.y, w: s.w, h: s.h }))
+          })
+        }).catch(() => {});
+      }
+    } catch {}
+  }, 1500);
+}

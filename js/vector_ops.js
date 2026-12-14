@@ -1,5 +1,5 @@
 import { genId } from './state.js';
-import { shapeToPolylines, offsetPolyline, isClosedPoly } from './geometry.js';
+import { shapeToPolylines, offsetPolyline, isClosedPoly, getShapeBounds } from './geometry.js';
 
 // Operações Vetoriais Avançadas:
 // Convert to Path, Booleanas 2D, Offset Fill, Tabs/Bridges, Trace Image, QR Code Offline, Export SVG/DXF
@@ -553,4 +553,57 @@ function rsEncode(data, nsym) {
     }
   }
   return res.slice(data.length);
+}
+
+// Chanfrar canto específico (corte reto com distância em mm)
+export function chamferCornerInSubpath(sub, ptIdx, dist) {
+  if (sub.length < 3 || dist <= 0.1) return sub;
+  const closed = Math.hypot(sub[0].x - sub[sub.length - 1].x, sub[0].y - sub[sub.length - 1].y) < 0.05;
+  const pts = closed ? sub.slice(0, -1) : [...sub];
+  const n = pts.length;
+  if (!closed && (ptIdx === 0 || ptIdx === n - 1)) return sub;
+
+  const prev = pts[(ptIdx - 1 + n) % n];
+  const curr = pts[ptIdx];
+  const next = pts[(ptIdx + 1) % n];
+  const l1 = Math.hypot(prev.x - curr.x, prev.y - curr.y);
+  const l2 = Math.hypot(next.x - curr.x, next.y - curr.y);
+  if (l1 < 0.2 || l2 < 0.2) return sub;
+
+  const d1 = Math.min(dist, l1 * 0.45);
+  const d2 = Math.min(dist, l2 * 0.45);
+  const p1 = { x: curr.x + ((prev.x - curr.x) / l1) * d1, y: curr.y + ((prev.y - curr.y) / l1) * d1 };
+  const p2 = { x: curr.x + ((next.x - curr.x) / l2) * d2, y: curr.y + ((next.y - curr.y) / l2) * d2 };
+
+  pts.splice(ptIdx, 1, p1, p2);
+  if (closed) pts.push({ ...pts[0] });
+  return pts;
+}
+
+// Nesting (Aproveitamento automático de chapa MDF por prateleiras ordenadas por altura)
+export function nestShapesOnBed(shapes, bedW, bedH, gap = 4) {
+  if (!shapes.length) return;
+  const items = shapes.map(s => {
+    const b = getShapeBounds(s);
+    return { s, b, w: b.maxX - b.minX, h: b.maxY - b.minY };
+  });
+  items.sort((a, b) => b.h - a.h);
+
+  let curX = gap;
+  let curY = gap;
+  let rowH = 0;
+
+  for (const it of items) {
+    if (curX + it.w + gap > bedW && curX > gap) {
+      curX = gap;
+      curY += rowH + gap;
+      rowH = 0;
+    }
+    const dx = curX - it.b.minX;
+    const dy = curY - it.b.minY;
+    it.s.x = Math.round((it.s.x + dx) * 10) / 10;
+    it.s.y = Math.round((it.s.y + dy) * 10) / 10;
+    curX += it.w + gap;
+    if (it.h > rowH) rowH = it.h;
+  }
 }
